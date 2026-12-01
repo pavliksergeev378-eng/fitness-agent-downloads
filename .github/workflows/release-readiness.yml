@@ -1,0 +1,47 @@
+name: Release credential availability
+
+on:
+  push:
+    branches: [release/0.2.9-readiness]
+    paths: [.github/workflows/release-readiness.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  availability:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Report presence only
+        env:
+          CHECK_KEYSTORE_BASE64: ${{ secrets.FITNESS_SIGNING_KEYSTORE_BASE64 }}
+          CHECK_STORE_PASSWORD: ${{ secrets.FITNESS_SIGNING_STORE_PASSWORD }}
+          CHECK_KEY_ALIAS: ${{ secrets.FITNESS_SIGNING_KEY_ALIAS }}
+          CHECK_KEY_PASSWORD: ${{ secrets.FITNESS_SIGNING_KEY_PASSWORD }}
+          CHECK_ARCHIVE_PASSWORD: ${{ secrets.FITNESS_ARCHIVE_PASSWORD }}
+          CHECK_DISTRIBUTION_PASSWORD: ${{ secrets.FITNESS_DISTRIBUTION_PASSWORD }}
+          CHECK_DISTRIBUTION_KEY: ${{ secrets.FITNESS_DISTRIBUTION_KEY }}
+          CHECK_DOWNLOAD_PASSWORD: ${{ secrets.FITNESS_DOWNLOAD_PASSWORD }}
+        run: |
+          python3 - <<'PY'
+          import json, os
+          fields = {
+              "FITNESS_SIGNING_KEYSTORE_BASE64": "CHECK_KEYSTORE_BASE64",
+              "FITNESS_SIGNING_STORE_PASSWORD": "CHECK_STORE_PASSWORD",
+              "FITNESS_SIGNING_KEY_ALIAS": "CHECK_KEY_ALIAS",
+              "FITNESS_SIGNING_KEY_PASSWORD": "CHECK_KEY_PASSWORD",
+              "FITNESS_ARCHIVE_PASSWORD": "CHECK_ARCHIVE_PASSWORD",
+              "FITNESS_DISTRIBUTION_PASSWORD": "CHECK_DISTRIBUTION_PASSWORD",
+              "FITNESS_DISTRIBUTION_KEY": "CHECK_DISTRIBUTION_KEY",
+              "FITNESS_DOWNLOAD_PASSWORD": "CHECK_DOWNLOAD_PASSWORD",
+          }
+          present = {name: bool(os.environ.get(key)) for name, key in fields.items()}
+          signing_ready = all(present[name] for name in list(fields)[:4])
+          distribution_ready = any(present[name] for name in list(fields)[4:])
+          print("RELEASE_CREDENTIAL_AVAILABILITY=" + json.dumps({
+              "present": present, "signing_ready": signing_ready,
+              "distribution_ready": distribution_ready,
+          }, sort_keys=True))
+          PY
