@@ -26,6 +26,47 @@ async function sha256(data) {
     .map(byte => byte.toString(16).padStart(2, "0")).join("");
 }
 
+async function downloadPayload(path, sizeBytes, onProgress) {
+  if (!Number.isSafeInteger(sizeBytes) || sizeBytes < 1 || sizeBytes > 150_000_000) {
+    throw Error("integrity_failed");
+  }
+  const expectedSize = sizeBytes + 48; // FAE1 header and AES-GCM tag.
+  const controller = new AbortController();
+  let idleTimer;
+  const resetIdleTimer = () => {
+    clearTimeout(idleTimer);
+    idleTimer = setTimeout(() => controller.abort(), 30000);
+  };
+  resetIdleTimer();
+  try {
+    onProgress(0, expectedSize);
+    const response = await fetch("./" + path, {cache:"no-store", signal:controller.signal});
+    if (!response.ok || !response.body) throw Error("download_failed");
+    const reader = response.body.getReader();
+    const bytes = new Uint8Array(expectedSize);
+    let received = 0;
+    let lastUpdate = -Infinity;
+    while (true) {
+      const {done, value} = await reader.read();
+      if (done) break;
+      resetIdleTimer();
+      if (received + value.length > expectedSize) throw Error("integrity_failed");
+      bytes.set(value, received);
+      received += value.length;
+      const now = performance.now();
+      if (now - lastUpdate >= 500 || received === expectedSize) {
+        onProgress(received, expectedSize);
+        lastUpdate = now;
+      }
+    }
+    if (received !== expectedSize) throw Error("integrity_failed");
+    return bytes;
+  } finally {
+    clearTimeout(idleTimer);
+    controller.abort();
+  }
+}
+
 // FAD2: copy matching blocks from the old file and insert changed bytes.
 export async function applyDelta(baseData, patchData) {
   const base = new Uint8Array(baseData);
@@ -74,9 +115,20 @@ if (typeof document !== "undefined") {
   let savedKey="";
   try {savedKey=localStorage.getItem(keyStorage) || "";} catch (_) {}
   let currentUrl=null,prepared=null,busy=false,pcPatchAvailable=false,androidLinkSupported=false,manifestPromise=null;
-  const loadManifest=()=>manifestPromise ||= fetch("./downloads.json",{cache:"no-store"})
-    .then(response=>{if(!response.ok)throw Error("manifest_failed");return response.json();})
-    .catch(error=>{manifestPromise=null;throw error;});
+  const loadManifest=()=>manifestPromise ||= (async () => {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 15000);
+    try {
+      const response = await fetch("./downloads.json",{cache:"no-store",signal:controller.signal});
+      if (!response.ok) throw Error("manifest_failed");
+      return await response.json();
+    } finally { clearTimeout(timeout); }
+  })().catch(error=>{manifestPromise=null;throw error;});
+  const showProgress = label => (received, total) => {
+    const mb = bytes => (bytes / 1_000_000).toLocaleString("ru", {maximumFractionDigits:1});
+    const percent = Math.floor(received * 100 / total);
+    status.textContent = `${label}: ${percent}% (${mb(received)} из ${mb(total)} МБ)…`;
+  };
   const selected=()=>form.querySelector('[name="platform"]:checked').value;
   const initial=new URL(location.href).searchParams.get("platform") || (/Android/i.test(navigator.userAgent)?"android":"pc");
   if(["android","pc"].includes(initial))form.querySelector('[name="platform"][value="'+initial+'"]').checked=true;
@@ -137,19 +189,18 @@ if (typeof document !== "undefined") {
           status.textContent="Проверяю прежний файл…";
           const base=await oldFile.arrayBuffer();
           if(await sha256(base)===patch.baseSha256.toLowerCase()) {
-            status.textContent="Загружаю компактное обновление (около "+Math.ceil(patch.sizeBytes/1000000)+" МБ)…";
-            const response=await fetch("./"+patch.url,{cache:"no-store"});if(!response.ok)throw Error("download_failed");
-            const delta=await decryptPayload(await response.arrayBuffer(),password);
+            const encrypted=await downloadPayload(patch.url,patch.sizeBytes,showProgress("Скачиваю компактное обновление"));
+            status.textContent="Расшифровываю пакет изменений…";
+            const delta=await decryptPayload(encrypted,password);
             if(delta.byteLength!==patch.sizeBytes || await sha256(delta)!==patch.sha256.toLowerCase())throw Error("invalid_patch");
             payload=await applyDelta(base,delta);compact=true;
           }
-        } catch(error) {if(error.name==="OperationError")throw error;payload=null;}
+        } catch(error) {if(["OperationError","AbortError"].includes(error.name))throw error;payload=null;}
       }
       if(!payload) {
-        status.textContent="Загружаю защищённую версию "+target.versionName+" (около "+Math.ceil(target.sizeBytes/1000000)+" МБ)…";
-        const response=await fetch("./"+target.url,{cache:"no-store"});if(!response.ok)throw Error("download_failed");
-        status.textContent="Проверяю ключ и готовлю файл…";
-        payload=await decryptPayload(await response.arrayBuffer(),password);
+        const encrypted=await downloadPayload(target.url,target.sizeBytes,showProgress("Скачиваю версию "+target.versionName));
+        status.textContent="Скачано. Расшифровываю файл…";
+        payload=await decryptPayload(encrypted,password);
       }
       const hash=await sha256(payload);
       if(hash!==target.sha256.toLowerCase() || payload.byteLength!==target.sizeBytes)throw Error("integrity_failed");
@@ -164,6 +215,7 @@ if (typeof document !== "undefined") {
     } catch(error) {
       if(error.name==="OperationError" && savedKey){try{localStorage.removeItem(keyStorage);}catch(_){}savedKey="";refreshKeyUi();}
       status.textContent=error.name==="OperationError" ? "Ключ не подошёл или файл повреждён. Проверьте ключ и повторите."
+        : error.name==="AbortError" ? "Сервер перестал отвечать. Проверьте подключение и повторите попытку."
         : error.message==="secure_browser_required" ? "Откройте эту страницу в актуальном Chrome или Edge по адресу https://pavliksergeev378-eng.github.io/fitness-agent-downloads/."
         : "Не удалось подготовить файл. Проверьте подключение и повторите.";
     } finally {busy=false;button.disabled=false;form.querySelectorAll('[name="platform"]').forEach(r=>r.disabled=false);}
