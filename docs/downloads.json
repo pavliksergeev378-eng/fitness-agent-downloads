@@ -1,35 +1,35 @@
 {
   "android": {
-    "versionCode": 13,
-    "versionName": "0.2.8",
-    "publishedAt": "2026-11-23",
-    "sha256": "2B628CE59676D20B1792D5B7F9BFE41DDF3D55AFA1B21E1AB1A3B0E6674F3D9B",
-    "sizeBytes": 28680332,
+    "versionCode": 14,
+    "versionName": "0.2.9",
+    "publishedAt": "2026-12-05",
+    "sha256": "4E363C2DDF924C11FDA6BAF3DA5A8228F9BC9F75FE6753957178D8685BDD0E92",
+    "sizeBytes": 55980813,
     "url": "FitnessAgent.enc",
-    "fileName": "FitnessAgent-v0.2.8.apk",
+    "fileName": "FitnessAgent-v0.2.9.apk",
     "mime": "application/vnd.android.package-archive",
     "patch": {
-      "baseVersionCode": 12,
-      "baseSha256": "6CCD6F6B040674DB52F7E9F48446793C245DC34DA87A2C3D738016FB2D239563",
-      "sha256": "347BF1528CC8870ED2AFB4AC6869D33D58AABB9CC90E9FEB0C194C7FE026B675",
-      "sizeBytes": 1216509,
+      "baseVersionCode": 13,
+      "baseSha256": "2B628CE59676D20B1792D5B7F9BFE41DDF3D55AFA1B21E1AB1A3B0E6674F3D9B",
+      "sha256": "8886189985E845314C2D5D6CF6750FEDF460D5210390239250DF72810A5E276B",
+      "sizeBytes": 27646997,
       "url": "FitnessAgent-Android.patch.enc"
     }
   },
   "pc": {
-    "versionCode": 5,
-    "versionName": "0.2.8",
-    "publishedAt": "2026-11-23",
-    "sha256": "1E08FF882451F5C08663FADB3428947054F59C858699A2C06AB66F98016B31E1",
-    "sizeBytes": 25287965,
+    "versionCode": 6,
+    "versionName": "0.2.9",
+    "publishedAt": "2026-12-05",
+    "sha256": "2CA3B6F2DF9AF8F8BC62F08FCE4D551657F3A23E4CEC19EBE3146803BD68E8B5",
+    "sizeBytes": 62641901,
     "url": "FitnessAgent-PC.enc",
     "fileName": "FitnessAgent-PC.html",
     "mime": "text/html",
     "patch": {
-      "baseVersionCode": 4,
-      "baseSha256": "EC4AFD16883F3A17320C7445ADC09FDA537E7B6EF8BE71191C0F3F6B65FBFE58",
-      "sha256": "C1466AA022C3CBF5B14D660AD0408F8FF87D16BA17DCFBC1A87A33ADE6D65DD7",
-      "sizeBytes": 64491,
+      "baseVersionCode": 5,
+      "baseSha256": "1E08FF882451F5C08663FADB3428947054F59C858699A2C06AB66F98016B31E1",
+      "sha256": "EB6C68AE90638DEA545E8024522CD0C93026C441E00C584E4CB9D191BC34B1F2",
+      "sizeBytes": 37713643,
       "url": "FitnessAgent-PC.patch.enc"
     }
   }
